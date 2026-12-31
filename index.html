@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>Manques à pourvoir</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#f2f4f7;color:#17202a;font-family:system-ui,sans-serif}
+main,.tete>div{max-width:520px;margin:0 auto}
+.tete{background:#14456b;color:#fff;padding:14px 16px}
+.tete>div{display:flex;justify-content:space-between;align-items:center;gap:8px}
+h1{margin:0 0 4px;font-size:20px}
+#maj{font-size:12px;color:#cfe0ee}
+.logo{background:#fff;border-radius:10px;padding:8px;display:flex;flex-shrink:0}
+.logo img{width:120px;height:auto}
+main{padding:12px 16px 32px}
+button,select,input,a.bouton{font:inherit;min-height:44px;border-radius:8px}
+button{cursor:pointer}
+.mois{display:flex;align-items:center;gap:8px}
+.mois b{flex:1;text-align:center;font-size:17px}
+.fleche{width:44px;border:1px solid #c3cbd4;background:#fff;color:#14456b;font-size:22px}
+.fleche:disabled{color:#c3cbd4;cursor:default}
+.onglets{display:flex;gap:8px;margin:10px 0}
+.onglets button{flex:1;border:2px solid #14456b;background:#fff;color:#14456b;font-weight:700}
+.onglets button[aria-pressed=true]{background:#14456b;color:#fff}
+label{display:block;font-size:12px;color:#55606b}
+select,input{width:100%;border:1px solid #8a96a3;background:#fff;font-size:16px;padding:0 10px}
+h2{margin:18px 0 6px;font-size:14px;color:#3a4652}
+h2.urgent,.pct{color:#b3261e}
+.carte{background:#fff;border-radius:10px;padding:12px;margin-bottom:8px;display:flex;align-items:center;gap:12px}
+.carte>div{flex:1;min-width:0}
+.service{font-weight:700}
+.detail{font-size:14px;color:#55606b}
+.pct{font-size:14px;font-weight:700}
+.principal,a.bouton{border:0;background:#14456b;color:#fff;font-weight:700;padding:0 14px}
+a.bouton{display:flex;align-items:center;justify-content:center;text-decoration:none;border:2px solid #14456b}
+.carte button:disabled{background:#dff0e3;color:#1d6b34;cursor:default}
+.info{background:#fff;border-radius:10px;padding:24px;text-align:center;margin-top:12px}
+dialog{border:0;border-radius:16px;padding:20px;width:min(480px,94vw)}
+dialog::backdrop{background:rgba(10,20,30,.55)}
+dialog>*{margin:0 0 12px}
+dialog .principal,dialog a.bouton{width:100%;min-height:48px}
+.sms{background:#e3f0e3;border-radius:12px;padding:12px;font-size:15px}
+.lien{width:100%;border:0;background:none;color:#55606b;font-size:15px}
+.note{font-size:12px;color:#55606b;margin-bottom:0}
+.erreur{color:#b3261e;font-size:14px}
+</style>
+</head>
+<body>
+<header class="tete">
+  <div>
+    <div>
+      <h1>Manques à pourvoir</h1>
+      <div id="maj" aria-live="polite">Chargement…</div>
+    </div>
+    <span class="logo"><img src="logo.png" alt="Hôpital privé Médipôle de Savoie"></span>
+  </div>
+</header>
+<main id="contenu"><div class="info">Chargement des manques…</div></main>
+<dialog id="boite"></dialog>
+
+<script>
+var DONNEES = 'https://script.google.com/macros/s/AKfycby0ZqhQAS1K22kUT21pfQI3kPVSWlvy1iZ9WlTSqL2l2LLmEpV3X0LfwbLo57QADrDhEA/exec';
+var NUMERO = '+33623535787';
+var NUMERO_AFFICHE = '06 23 53 57 87';
+var METIERS = ['IDE', 'AS'];
+var MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+var JOURS = ['Dim.','Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.'];
+
+var liste = [], moisChoisi = null, metier = 'IDE', service = '';
+var memoire = lire();
+
+function lire() {
+  try { var m = JSON.parse(localStorage.getItem('manques') || '{}'); } catch (e) { var m = {}; }
+  return { prenom: m.prenom || '', nom: m.nom || '', demandes: m.demandes || {} };
+}
+function garder() {
+  try { localStorage.setItem('manques', JSON.stringify(memoire)); } catch (e) {}
+}
+function deux(n) { return (n < 10 ? '0' : '') + n; }
+function jourISO(d) { return d.getFullYear() + '-' + deux(d.getMonth() + 1) + '-' + deux(d.getDate()); }
+function dans(n) { var d = new Date(); d.setDate(d.getDate() + n); return jourISO(d); }
+
+function el(balise, attrs, enfants) {
+  var e = document.createElement(balise);
+  Object.keys(attrs || {}).forEach(function (k) {
+    if (k === 'texte') e.textContent = attrs[k];
+    else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+    else if (attrs[k] !== false && attrs[k] != null) e.setAttribute(k, attrs[k] === true ? '' : attrs[k]);
+  });
+  (enfants || []).forEach(function (c) { if (c) e.appendChild(c); });
+  return e;
+}
+
+// Met les donnees Google en ordre : un mois = les metiers valides
+function preparer(donnees) {
+  var aujourdhui = dans(0);
+  var tous = {};
+  donnees.annees.forEach(function (a) {
+    a.mois.forEach(function (m) {
+      if (m.id >= aujourdhui.slice(0, 7)) tous[m.id] = m;
+    });
+  });
+  return Object.keys(tous).sort().map(function (k) { return tous[k]; });
+}
+
+// null = pas valide ; sinon liste des manques a partir d'aujourd'hui
+function manques(mois, p) {
+  if (!mois[p]) return null;
+  var groupes = {};
+  mois[p].forEach(function (x) {
+    var date = mois.id + '-' + deux(x[0]);
+    if (date < dans(0)) return;
+    var id = [date, p, x[1], x[2]].join('|');
+    if (groupes[id]) groupes[id].nb++;
+    else groupes[id] = { id: id, date: date, metier: p, service: x[1], code: x[2], heures: x[3], nb: 1 };
+  });
+  return Object.keys(groupes).map(function (k) { return groupes[k]; })
+    .sort(function (a, b) { return a.date.localeCompare(b.date) || a.service.localeCompare(b.service); });
+}
+
+function libelle(date) {
+  var p = date.split('-').map(Number);
+  var d = new Date(p[0], p[1] - 1, p[2]);
+  return JOURS[d.getDay()] + ' ' + p[2] + (p[2] === 1 ? 'er' : '') + ' ' + MOIS[p[1] - 1];
+}
+function resume(x) {
+  return x.metier + ' · ' + x.service + ' · ' + libelle(x.date) + ' · ' + x.heures + ' (' + x.code + ')';
+}
+function message(x) {
+  return 'Bonjour, ici ' + memoire.prenom + ' ' + memoire.nom + '. Je postule : ' + resume(x) + '.';
+}
+function lienSms(x) {
+  return 'sms:' + NUMERO + '?&body=' + encodeURIComponent(message(x));
+}
+
+function afficher() {
+  var zone = document.getElementById('contenu');
+  zone.textContent = '';
+  if (!liste.length) {
+    zone.appendChild(el('div', { class: 'info', texte: 'Aucun planning validé pour le moment.' }));
+    return;
+  }
+  var i = Math.max(0, liste.findIndex(function (m) { return m.id === moisChoisi; }));
+  var mois = liste[i];
+  moisChoisi = mois.id;
+  var an = mois.id.slice(0, 4), num = Number(mois.id.slice(5));
+  var nomMois = MOIS[num - 1].charAt(0).toUpperCase() + MOIS[num - 1].slice(1) + ' ' + an;
+
+  function fleche(texte, nom, cible) {
+    return el('button', { type: 'button', class: 'fleche', 'aria-label': nom, texte: texte, disabled: !liste[cible],
+      onclick: function () { moisChoisi = liste[cible].id; service = ''; afficher(); } });
+  }
+  zone.appendChild(el('div', { class: 'mois' }, [
+    fleche('‹', 'Mois précédent', i - 1), el('b', { texte: nomMois }), fleche('›', 'Mois suivant', i + 1)
+  ]));
+
+  zone.appendChild(el('div', { class: 'onglets' }, METIERS.map(function (p) {
+    var l = manques(mois, p);
+    return el('button', { type: 'button', 'aria-pressed': String(p === metier), texte: p + (l ? ' (' + total(l) + ')' : ''),
+      onclick: function () { metier = p; service = ''; afficher(); } });
+  })));
+
+  var lignes = manques(mois, metier);
+  if (lignes === null) {
+    zone.appendChild(el('div', { class: 'info', texte: 'Planning ' + metier + ' pas encore validé.' }));
+    return;
+  }
+  if (!lignes.length) {
+    zone.appendChild(el('div', { class: 'info', texte: 'Aucun besoin.' }));
+    return;
+  }
+
+  var services = lignes.map(function (x) { return x.service; })
+    .filter(function (s, k, t) { return t.indexOf(s) === k; }).sort();
+  if (services.indexOf(service) < 0) service = '';
+  var choix = el('select', { id: 'svc', onchange: function () { service = this.value; afficher(); } },
+    [el('option', { value: '', texte: 'Tous les services' })].concat(services.map(function (s) {
+      return el('option', { value: s, texte: s, selected: s === service });
+    })));
+  zone.appendChild(el('label', { for: 'svc', texte: 'Service' }));
+  zone.appendChild(choix);
+
+  var dernier = '';
+  lignes.filter(function (x) { return !service || x.service === service; }).forEach(function (x) {
+    var urgence = x.date === dans(0) ? 'AUJOURD’HUI · ' : x.date === dans(1) ? 'DEMAIN · ' : '';
+    if (x.date !== dernier) {
+      zone.appendChild(el('h2', { class: urgence ? 'urgent' : '', texte: urgence + libelle(x.date) }));
+      dernier = x.date;
+    }
+    var fait = !!memoire.demandes[x.id];
+    zone.appendChild(el('div', { class: 'carte' }, [
+      el('div', {}, [
+        el('div', { class: 'service', texte: x.service + (x.nb > 1 ? ' (' + x.nb + ' postes)' : '') }),
+        el('div', { class: 'detail', texte: x.heures + ' · ' + x.code }),
+        urgence ? el('div', { class: 'pct', texte: '200 %' }) : null
+      ]),
+      el('button', { type: 'button', class: 'principal', disabled: fait, texte: fait ? 'Demandé ✓' : 'Je postule',
+        onclick: function () { postuler(x); } })
+    ]));
+  });
+}
+function total(l) { return l.reduce(function (n, x) { return n + x.nb; }, 0); }
+
+function postuler(x) {
+  if (memoire.prenom && memoire.nom) {
+    confirmer(x);
+    window.location.href = lienSms(x); // ouvre directement les SMS
+  } else demanderNom(x);
+}
+
+function ouvrir(contenu) {
+  var b = document.getElementById('boite');
+  b.textContent = '';
+  contenu.forEach(function (c) { b.appendChild(c); });
+  if (!b.open) b.showModal();
+}
+function fermer() { document.getElementById('boite').close(); }
+
+function demanderNom(x) {
+  var prenom = el('input', { id: 'pre', autocomplete: 'given-name', value: memoire.prenom });
+  var nom = el('input', { id: 'nom', autocomplete: 'family-name', value: memoire.nom });
+  var erreur = el('p', { class: 'erreur' });
+  ouvrir([
+    el('p', { class: 'service', texte: resume(x) }),
+    el('p', { class: 'detail', texte: 'Demandé une seule fois. Gardé uniquement sur ton téléphone.' }),
+    el('label', { for: 'pre', texte: 'Prénom' }), prenom,
+    el('label', { for: 'nom', texte: 'Nom' }), nom,
+    erreur,
+    el('button', { type: 'button', class: 'principal', texte: 'Continuer', onclick: function () {
+      if (!prenom.value.trim() || !nom.value.trim()) { erreur.textContent = 'Indique ton prénom et ton nom.'; return; }
+      memoire.prenom = prenom.value.trim();
+      memoire.nom = nom.value.trim();
+      garder();
+      confirmer(x);
+    } }),
+    el('button', { type: 'button', class: 'lien', texte: 'Annuler', onclick: fermer })
+  ]);
+}
+
+function confirmer(x) {
+  ouvrir([
+    el('p', { class: 'service', texte: resume(x) }),
+    el('a', { class: 'bouton', href: lienSms(x), texte: 'Ouvrir mes SMS' }),
+    el('p', { class: 'detail', texte: 'Appuie sur Envoyer dans tes SMS. Sinon, envoie ce message au ' + NUMERO_AFFICHE + ' :' }),
+    el('p', { class: 'sms', texte: message(x) }),
+    el('p', { class: 'service', texte: 'As-tu envoyé le SMS ?' }),
+    el('button', { type: 'button', class: 'principal', texte: 'Oui, envoyé', onclick: function () {
+      memoire.demandes[x.id] = 1;
+      garder();
+      fermer();
+      afficher();
+    } }),
+    el('button', { type: 'button', class: 'lien', texte: 'Non, annuler', onclick: fermer }),
+    el('button', { type: 'button', class: 'lien', texte: 'Modifier mon nom', onclick: function () { demanderNom(x); } }),
+    el('p', { class: 'note', texte: 'Ton nom sert uniquement à attribuer le créneau.' })
+  ]);
+}
+
+var dernierChargement = 0;
+function charger() {
+  fetch(DONNEES, { cache: 'no-store' })
+    .then(function (r) { return r.json(); })
+    .then(function (d) {
+      dernierChargement = Date.now();
+      liste = preparer(d);
+      var dates = d.annees.map(function (a) { return a.maj; }).sort();
+      var maj = dates[dates.length - 1];
+      document.getElementById('maj').textContent = maj
+        ? 'Mis à jour le ' + maj.slice(8, 10) + '/' + maj.slice(5, 7) + ' à ' + maj.slice(11, 16) : '';
+      afficher();
+    })
+    .catch(function () {
+      if (liste.length) return;
+      document.getElementById('maj').textContent = '';
+      var zone = document.getElementById('contenu');
+      zone.textContent = '';
+      zone.appendChild(el('div', { class: 'info', texte: 'Liste indisponible. Vérifie ta connexion puis recharge la page.' }));
+    });
+}
+// Au retour sur la page, on rafraichit la liste
+document.addEventListener('visibilitychange', function () {
+  if (!document.hidden && Date.now() - dernierChargement > 120000) charger();
+});
+charger();
+</script>
+</body>
+</html>
