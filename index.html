@@ -16,7 +16,7 @@ h1{margin:0 0 4px;font-size:20px}
 .logo{background:#fff;border-radius:10px;padding:8px;display:flex;flex-shrink:0}
 .logo img{width:120px;height:auto}
 main{padding:12px 16px 32px}
-button,select,input,a.bouton{font:inherit;min-height:44px;border-radius:8px}
+button,select,input{font:inherit;min-height:44px;border-radius:8px}
 button{cursor:pointer}
 .mois{display:flex;align-items:center;gap:8px}
 .mois b{flex:1;text-align:center;font-size:17px}
@@ -34,18 +34,24 @@ h2.urgent,.pct{color:#b3261e}
 .service{font-weight:700}
 .detail{font-size:14px;color:#55606b}
 .pct{font-size:14px;font-weight:700}
-.principal,a.bouton{border:0;background:#14456b;color:#fff;font-weight:700;padding:0 14px}
-a.bouton{display:flex;align-items:center;justify-content:center;text-decoration:none;border:2px solid #14456b}
+.principal{border:0;background:#14456b;color:#fff;font-weight:700;padding:0 14px}
 .carte button:disabled{background:#dff0e3;color:#1d6b34;cursor:default}
 .info{background:#fff;border-radius:10px;padding:24px;text-align:center;margin-top:12px}
 dialog{border:0;border-radius:16px;padding:20px;width:min(480px,94vw)}
 dialog::backdrop{background:rgba(10,20,30,.55)}
 dialog>*{margin:0 0 12px}
-dialog .principal,dialog a.bouton{width:100%;min-height:48px}
+dialog .principal{width:100%;min-height:48px}
 .sms{background:#e3f0e3;border-radius:12px;padding:12px;font-size:15px}
 .lien{width:100%;border:0;background:none;color:#55606b;font-size:15px}
 .note{font-size:12px;color:#55606b;margin-bottom:0}
 .erreur{color:#b3261e;font-size:14px}
+[hidden]{display:none!important}
+.avis{background:#fff4d6;border-radius:12px;padding:12px;font-size:14px}
+.avis p{margin:0 0 6px}.avis p:last-child{margin:0}
+.suite>*{margin:0 0 10px}
+dialog .principal:disabled{background:#c3cbd4;cursor:default}
+a.bouton{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:8px;background:#14456b;color:#fff;font-weight:700;text-decoration:none;cursor:pointer}
+a.bouton[aria-disabled]{background:#c3cbd4;cursor:default}
 </style>
 </head>
 <body>
@@ -67,6 +73,7 @@ var NUMERO = '+33623535787';
 var NUMERO_AFFICHE = '06 23 53 57 87';
 var METIERS = ['IDE', 'AS'];
 var MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+var JOURS_LONGS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 var JOURS = ['Dim.','Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.'];
 
 var liste = [], moisChoisi = null, metier = 'IDE', service = '';
@@ -129,11 +136,15 @@ function libelle(date) {
 function resume(x) {
   return x.metier + ' · ' + x.service + ' · ' + libelle(x.date) + ' · ' + x.heures + ' (' + x.code + ')';
 }
-function message(x) {
-  return 'Bonjour, ici ' + memoire.prenom + ' ' + memoire.nom + '. Je postule : ' + resume(x) + '.';
+function message(x, choix) {
+  var p = x.date.split('-').map(Number);
+  var jour = JOURS_LONGS[new Date(p[0], p[1] - 1, p[2]).getDay()] + ' ' + p[2] + (p[2] === 1 ? 'er' : '') + ' ' + MOIS[p[1] - 1];
+  return 'Bonjour, ici ' + memoire.prenom + ' ' + memoire.nom + '. Je souhaite postuler au poste vacant en ' + x.metier +
+    ', service ' + x.service + ', du ' + jour + ', code horaire ' + x.code + ' (' + x.heures.replace(' (nuit)', ', nuit') + '). ' +
+    'Je souhaite que ces heures soient ' + choix + '.';
 }
-function lienSms(x) {
-  return 'sms:' + NUMERO + '?&body=' + encodeURIComponent(message(x));
+function lienSms(x, choix) {
+  return 'sms:' + NUMERO + '?&body=' + encodeURIComponent(message(x, choix));
 }
 
 function afficher() {
@@ -205,10 +216,8 @@ function afficher() {
 function total(l) { return l.reduce(function (n, x) { return n + x.nb; }, 0); }
 
 function postuler(x) {
-  if (memoire.prenom && memoire.nom) {
-    confirmer(x);
-    window.location.href = lienSms(x); // ouvre directement les SMS
-  } else demanderNom(x);
+  if (memoire.prenom && memoire.nom) confirmer(x);
+  else demanderNom(x);
 }
 
 function ouvrir(contenu) {
@@ -225,7 +234,7 @@ function demanderNom(x) {
   var erreur = el('p', { class: 'erreur' });
   ouvrir([
     el('p', { class: 'service', texte: resume(x) }),
-    el('p', { class: 'detail', texte: 'Demandé une seule fois. Gardé uniquement sur ton téléphone.' }),
+    el('p', { class: 'detail', texte: 'Ton identité n’est demandée qu’une seule fois sur cet appareil. Aucune donnée n’est enregistrée sur le site.' }),
     el('label', { for: 'pre', texte: 'Prénom' }), prenom,
     el('label', { for: 'nom', texte: 'Nom' }), nom,
     erreur,
@@ -241,21 +250,47 @@ function demanderNom(x) {
 }
 
 function confirmer(x) {
-  ouvrir([
-    el('p', { class: 'service', texte: resume(x) }),
-    el('a', { class: 'bouton', href: lienSms(x), texte: 'Ouvrir mes SMS' }),
-    el('p', { class: 'detail', texte: 'Appuie sur Envoyer dans tes SMS. Sinon, envoie ce message au ' + NUMERO_AFFICHE + ' :' }),
-    el('p', { class: 'sms', texte: message(x) }),
+  var choix = '';
+  var apercu = el('p', { class: 'sms', hidden: true });
+  var secours = el('p', { class: 'note', hidden: true, texte: 'Les SMS ne s’ouvrent pas ? Envoie ce message au ' + NUMERO_AFFICHE + '.' });
+  var envoyer = el('a', { class: 'bouton', 'aria-disabled': 'true', texte: 'Envoyer le SMS', onclick: function () {
+    if (!choix) return;
+    suite.hidden = false;
+    secours.hidden = false;
+  } });
+  var suite = el('div', { class: 'suite', hidden: true }, [
     el('p', { class: 'service', texte: 'As-tu envoyé le SMS ?' }),
     el('button', { type: 'button', class: 'principal', texte: 'Oui, envoyé', onclick: function () {
       memoire.demandes[x.id] = 1;
       garder();
       fermer();
       afficher();
-    } }),
-    el('button', { type: 'button', class: 'lien', texte: 'Non, annuler', onclick: fermer }),
-    el('button', { type: 'button', class: 'lien', texte: 'Modifier mon nom', onclick: function () { demanderNom(x); } }),
-    el('p', { class: 'note', texte: 'Ton nom sert uniquement à attribuer le créneau.' })
+    } })
+  ]);
+  var boutons = [['à payer', 'À payer'], ['à récupérer', 'À récupérer']].map(function (c) {
+    return el('button', { type: 'button', 'aria-pressed': 'false', texte: c[1], onclick: function () {
+      choix = c[0];
+      boutons.forEach(function (b) { b.setAttribute('aria-pressed', String(b === this)); }, this);
+      apercu.textContent = message(x, choix);
+      apercu.hidden = false;
+      envoyer.href = lienSms(x, choix);
+      envoyer.removeAttribute('aria-disabled');
+    } });
+  });
+  ouvrir([
+    el('p', { class: 'service', texte: resume(x) }),
+    el('p', { class: 'service', texte: 'Je souhaite que ces heures soient :' }),
+    el('div', { class: 'onglets' }, boutons),
+    apercu,
+    el('div', { class: 'avis' }, [
+      el('p', { texte: 'Tu recevras un SMS pour te dire si tu es retenu(e) ou non.' }),
+      el('p', { texte: 'L’équipe d’encadrement choisit selon l’ordre des réponses, mais aussi les compétences et l’organisation de l’établissement. Le premier à répondre n’est donc pas toujours retenu.' })
+    ]),
+    envoyer,
+    secours,
+    suite,
+    el('button', { type: 'button', class: 'lien', texte: 'Annuler', onclick: fermer }),
+    el('button', { type: 'button', class: 'lien', texte: 'Modifier mon nom', onclick: function () { demanderNom(x); } })
   ]);
 }
 
