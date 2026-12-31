@@ -35,7 +35,7 @@ h2.urgent,.pct{color:#b3261e}
 .detail{font-size:14px;color:#55606b}
 .pct{font-size:14px;font-weight:700}
 .principal{border:0;background:#14456b;color:#fff;font-weight:700;padding:0 14px}
-.carte button:disabled{background:#dff0e3;color:#1d6b34;cursor:default}
+.carte button.fait{background:#dff0e3;color:#1d6b34}
 .info{background:#fff;border-radius:10px;padding:24px;text-align:center;margin-top:12px}
 dialog{border:0;border-radius:16px;padding:20px;width:min(480px,94vw)}
 dialog::backdrop{background:rgba(10,20,30,.55)}
@@ -212,14 +212,22 @@ function afficher() {
         el('div', { class: 'detail', texte: x.heures + ' · ' + x.code }),
         urgence ? el('div', { class: 'pct', texte: '200 %' }) : null
       ]),
-      el('button', { type: 'button', class: 'principal', disabled: fait, texte: fait ? 'Demandé ✓' : 'Je postule',
+      el('button', { type: 'button', class: fait ? 'principal fait' : 'principal', texte: fait ? 'Demandé ✓' : 'Je postule',
         onclick: function () { postuler(x); } })
     ]));
   });
 }
 function total(l) { return l.reduce(function (n, x) { return n + x.nb; }, 0); }
 
-function postuler(x) { confirmer(x); }
+function postuler(x) {
+  if (!memoire.demandes[x.id]) { confirmer(x); return; }
+  ouvrir([
+    el('p', { class: 'service', texte: resume(x) }),
+    el('p', { texte: 'Tu as déjà envoyé une demande pour ce poste. Veux-tu renvoyer un SMS ?' }),
+    el('button', { type: 'button', class: 'principal', texte: 'Oui, renvoyer', onclick: function () { confirmer(x); } }),
+    el('button', { type: 'button', class: 'lien', texte: 'Non', onclick: fermer })
+  ]);
+}
 
 function ouvrir(contenu) {
   var b = document.getElementById('boite');
@@ -266,6 +274,7 @@ function identite(obligatoire) {
 
 function confirmer(x) {
   var choix = '';
+  var deja = !!memoire.demandes[x.id];
   var apercu = el('p', { class: 'sms', hidden: true });
   var secours = el('p', { class: 'note', hidden: true, texte: 'Les SMS ne s’ouvrent pas ? Envoie ce message au ' + NUMERO_AFFICHE + '.' });
   var envoyer = el('a', { class: 'bouton', 'aria-disabled': 'true', texte: 'Envoyer le SMS', onclick: function () {
@@ -282,13 +291,13 @@ function confirmer(x) {
   var suite = el('div', { class: 'suite', hidden: true }, [
     el('p', { class: 'service', texte: 'Demande notée ✓ Vérifie que ton SMS est bien parti.' }),
     el('button', { type: 'button', class: 'principal', texte: 'Terminé', onclick: fermer }),
-    el('button', { type: 'button', class: 'lien', texte: 'Je n’ai pas envoyé le SMS', onclick: function () {
+    deja ? null : el('button', { type: 'button', class: 'lien', texte: 'Je n’ai pas envoyé le SMS', onclick: function () {
       delete memoire.demandes[x.id];
       garder();
       fermer();
       afficher();
     } })
-  ]);
+  ].filter(Boolean));
   var annuler = el('button', { type: 'button', class: 'lien', texte: 'Annuler', onclick: fermer });
   var boutons = [['à payer', 'À payer'], ['à récupérer', 'À récupérer']].map(function (c) {
     return el('button', { type: 'button', 'aria-pressed': 'false', texte: c[1], onclick: function () {
