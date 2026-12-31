@@ -126,6 +126,7 @@ function manques(mois, p) {
   mois[p].forEach(function (x) {
     var date = mois.id + '-' + deux(x[0]);
     if (date < dans(0)) return;
+    if (/nuit/.test(x[3] || '')) return; // postes de jour uniquement
     var id = [date, p, x[1], x[2]].join('|');
     if (groupes[id]) groupes[id].nb++;
     else groupes[id] = { id: id, date: date, metier: p, service: x[1], code: x[2], heures: x[3], nb: 1 };
