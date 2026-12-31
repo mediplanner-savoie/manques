@@ -276,6 +276,7 @@ function confirmer(x) {
     afficher();
     annuler.hidden = true;
     suite.hidden = false;
+    setTimeout(function () { suite.scrollIntoView({ block: "end" }); }, 0);
     secours.hidden = false;
   } });
   var suite = el('div', { class: 'suite', hidden: true }, [
