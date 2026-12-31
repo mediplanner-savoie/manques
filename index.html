@@ -270,18 +270,25 @@ function confirmer(x) {
   var secours = el('p', { class: 'note', hidden: true, texte: 'Les SMS ne s’ouvrent pas ? Envoie ce message au ' + NUMERO_AFFICHE + '.' });
   var envoyer = el('a', { class: 'bouton', 'aria-disabled': 'true', texte: 'Envoyer le SMS', onclick: function () {
     if (!choix) return;
+    // note la demande tout de suite : le telephone peut recharger la page au retour des SMS
+    memoire.demandes[x.id] = 1;
+    garder();
+    afficher();
+    annuler.hidden = true;
     suite.hidden = false;
     secours.hidden = false;
   } });
   var suite = el('div', { class: 'suite', hidden: true }, [
-    el('p', { class: 'service', texte: 'As-tu envoyé le SMS ?' }),
-    el('button', { type: 'button', class: 'principal', texte: 'Oui, envoyé', onclick: function () {
-      memoire.demandes[x.id] = 1;
+    el('p', { class: 'service', texte: 'Demande notée ✓ Vérifie que ton SMS est bien parti.' }),
+    el('button', { type: 'button', class: 'principal', texte: 'Terminé', onclick: fermer }),
+    el('button', { type: 'button', class: 'lien', texte: 'Je n’ai pas envoyé le SMS', onclick: function () {
+      delete memoire.demandes[x.id];
       garder();
       fermer();
       afficher();
     } })
   ]);
+  var annuler = el('button', { type: 'button', class: 'lien', texte: 'Annuler', onclick: fermer });
   var boutons = [['à payer', 'À payer'], ['à récupérer', 'À récupérer']].map(function (c) {
     return el('button', { type: 'button', 'aria-pressed': 'false', texte: c[1], onclick: function () {
       choix = c[0];
@@ -304,7 +311,7 @@ function confirmer(x) {
     envoyer,
     secours,
     suite,
-    el('button', { type: 'button', class: 'lien', texte: 'Annuler', onclick: fermer })
+    annuler
   ]);
 }
 
