@@ -324,7 +324,7 @@ function confirmer(x) {
   });
   ouvrir([
     el('p', { class: 'service', texte: resume(x) }),
-    MOBILE ? null : el('p', { class: 'erreur', texte: 'Sur ordinateur, le SMS ne s’ouvre pas toujours. Le plus simple : ouvre cette page sur ton téléphone.' }),
+    MOBILE ? null : el('p', { class: 'erreur', texte: 'Sur ordinateur, le SMS ne s’ouvre pas toujours. Le plus simple : ouvre cette page sur ton téléphone, ou envoie ta demande par SMS au téléphone d’astreinte : ' + NUMERO_AFFICHE + '.' }),
     el('p', { class: 'service', texte: 'Je souhaite que ces heures soient :' }),
     el('div', { class: 'onglets' }, boutons),
     apercu,
