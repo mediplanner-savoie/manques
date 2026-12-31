@@ -80,6 +80,8 @@ var JOURS = ['Dim.','Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.'];
 
 var liste = [], moisChoisi = null, service = '';
 var memoire = lire();
+// Telephone ou tablette ? Sur ordinateur, le SMS ne s'ouvre pas toujours.
+var MOBILE = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Mac/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
 var metier = memoire.metier;
 var NOMS_METIERS = { IDE: 'Infirmier(ère)', AS: 'Aide-soignant(e)' };
 
@@ -279,25 +281,36 @@ function confirmer(x) {
   var secours = el('p', { class: 'note', hidden: true, texte: 'Les SMS ne s’ouvrent pas ? Envoie ce message au ' + NUMERO_AFFICHE + '.' });
   var envoyer = el('a', { class: 'bouton', 'aria-disabled': 'true', texte: 'Envoyer le SMS', onclick: function () {
     if (!choix) return;
-    // note la demande tout de suite : le telephone peut recharger la page au retour des SMS
-    memoire.demandes[x.id] = 1;
-    garder();
-    afficher();
-    annuler.hidden = true;
+    // sur telephone, note la demande tout de suite : la page peut se recharger au retour des SMS
+    if (MOBILE) {
+      memoire.demandes[x.id] = 1;
+      garder();
+      afficher();
+      annuler.hidden = true;
+    }
     suite.hidden = false;
     setTimeout(function () { suite.scrollIntoView({ block: "end" }); }, 0);
     secours.hidden = false;
   } });
-  var suite = el('div', { class: 'suite', hidden: true }, [
+  function oublier() {
+    delete memoire.demandes[x.id];
+    garder();
+    fermer();
+    afficher();
+  }
+  var suite = el('div', { class: 'suite', hidden: true }, MOBILE ? [
     el('p', { class: 'service', texte: 'Demande notée ✓ Vérifie que ton SMS est bien parti.' }),
     el('button', { type: 'button', class: 'principal', texte: 'Terminé', onclick: fermer }),
-    deja ? null : el('button', { type: 'button', class: 'lien', texte: 'Je n’ai pas envoyé le SMS', onclick: function () {
-      delete memoire.demandes[x.id];
+    deja ? null : el('button', { type: 'button', class: 'lien', texte: 'Je n’ai pas envoyé le SMS', onclick: oublier })
+  ].filter(Boolean) : [
+    el('p', { class: 'service', texte: 'As-tu envoyé le SMS ?' }),
+    el('button', { type: 'button', class: 'principal', texte: 'Oui, envoyé', onclick: function () {
+      memoire.demandes[x.id] = 1;
       garder();
       fermer();
       afficher();
     } })
-  ].filter(Boolean));
+  ]);
   var annuler = el('button', { type: 'button', class: 'lien', texte: 'Annuler', onclick: fermer });
   var boutons = [['à payer', 'À payer'], ['à récupérer', 'À récupérer']].map(function (c) {
     return el('button', { type: 'button', 'aria-pressed': 'false', texte: c[1], onclick: function () {
@@ -311,6 +324,7 @@ function confirmer(x) {
   });
   ouvrir([
     el('p', { class: 'service', texte: resume(x) }),
+    MOBILE ? null : el('p', { class: 'erreur', texte: 'Sur ordinateur, le SMS ne s’ouvre pas toujours. Le plus simple : ouvre cette page sur ton téléphone.' }),
     el('p', { class: 'service', texte: 'Je souhaite que ces heures soient :' }),
     el('div', { class: 'onglets' }, boutons),
     apercu,
@@ -322,7 +336,7 @@ function confirmer(x) {
     secours,
     suite,
     annuler
-  ]);
+  ].filter(Boolean));
 }
 
 var dernierChargement = 0;
