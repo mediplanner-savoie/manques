@@ -41,7 +41,7 @@ dialog{border:0;border-radius:16px;padding:20px;width:min(480px,94vw)}
 dialog::backdrop{background:rgba(10,20,30,.55)}
 dialog>*{margin:0 0 12px}
 dialog .principal{width:100%;min-height:48px}
-.sms{background:#e3f0e3;border-radius:12px;padding:12px;font-size:15px}
+.sms{white-space:pre-line;background:#e3f0e3;border-radius:12px;padding:12px;font-size:15px}
 .lien{width:100%;border:0;background:none;color:#55606b;font-size:15px}
 .note{font-size:12px;color:#55606b;margin-bottom:0}
 .erreur{color:#b3261e;font-size:14px}
@@ -139,9 +139,10 @@ function resume(x) {
 function message(x, choix) {
   var p = x.date.split('-').map(Number);
   var jour = JOURS_LONGS[new Date(p[0], p[1] - 1, p[2]).getDay()] + ' ' + p[2] + (p[2] === 1 ? 'er' : '') + ' ' + MOIS[p[1] - 1];
-  return 'Bonjour, ici ' + memoire.prenom + ' ' + memoire.nom + '. Je souhaite postuler au poste vacant en ' + x.metier +
-    ', service ' + x.service + ', du ' + jour + ', code horaire ' + x.code + ' (' + x.heures.replace(' (nuit)', ', nuit') + '). ' +
-    'Je souhaite que ces heures soient ' + choix + '.';
+  return 'Bonjour,\nJe souhaite postuler au poste vacant en ' + x.metier + ', service ' + x.service +
+    ', du ' + jour + ', code horaire ' + x.code + ' (' + x.heures.replace(' (nuit)', ', nuit') + ').\n' +
+    'Je souhaite que ces heures soient ' + choix + '.\n' +
+    'Merci et bonne journée,\n\n' + memoire.prenom + ' ' + memoire.nom;
 }
 function lienSms(x, choix) {
   return 'sms:' + NUMERO + '?&body=' + encodeURIComponent(message(x, choix));
