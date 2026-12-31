@@ -25,7 +25,7 @@ button{cursor:pointer}
 .onglets{display:flex;gap:8px;margin:10px 0}
 .onglets button{flex:1;border:2px solid #14456b;background:#fff;color:#14456b;font-weight:700}
 .onglets button[aria-pressed=true]{background:#14456b;color:#fff}
-label{display:block;font-size:12px;color:#55606b}
+label{display:block;margin-top:10px;font-size:12px;color:#55606b}
 select,input{width:100%;border:1px solid #8a96a3;background:#fff;font-size:16px;padding:0 10px}
 h2{margin:18px 0 6px;font-size:14px;color:#3a4652}
 h2.urgent,.pct{color:#b3261e}
@@ -52,6 +52,8 @@ dialog .principal{width:100%;min-height:48px}
 dialog .principal:disabled{background:#c3cbd4;cursor:default}
 a.bouton{display:flex;align-items:center;justify-content:center;min-height:48px;border-radius:8px;background:#14456b;color:#fff;font-weight:700;text-decoration:none;cursor:pointer}
 a.bouton[aria-disabled]{background:#c3cbd4;cursor:default}
+.moi{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px;font-weight:700;font-size:14px}
+.modif{border:0;background:none;color:#14456b;text-decoration:underline;font-size:14px}
 </style>
 </head>
 <body>
@@ -76,12 +78,14 @@ var MOIS = ['janvier','février','mars','avril','mai','juin','juillet','août','
 var JOURS_LONGS = ['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'];
 var JOURS = ['Dim.','Lun.','Mar.','Mer.','Jeu.','Ven.','Sam.'];
 
-var liste = [], moisChoisi = null, metier = 'IDE', service = '';
+var liste = [], moisChoisi = null, service = '';
 var memoire = lire();
+var metier = memoire.metier;
+var NOMS_METIERS = { IDE: 'Infirmier(ère)', AS: 'Aide-soignant(e)' };
 
 function lire() {
   try { var m = JSON.parse(localStorage.getItem('manques') || '{}'); } catch (e) { var m = {}; }
-  return { prenom: m.prenom || '', nom: m.nom || '', demandes: m.demandes || {} };
+  return { prenom: m.prenom || '', nom: m.nom || '', metier: METIERS.indexOf(m.metier) >= 0 ? m.metier : '', demandes: m.demandes || {} };
 }
 function garder() {
   try { localStorage.setItem('manques', JSON.stringify(memoire)); } catch (e) {}
@@ -151,6 +155,11 @@ function lienSms(x, choix) {
 function afficher() {
   var zone = document.getElementById('contenu');
   zone.textContent = '';
+  if (!metier) return;
+  zone.appendChild(el('div', { class: 'moi' }, [
+    el('span', { texte: memoire.prenom + ' ' + memoire.nom + ' · ' + NOMS_METIERS[metier] }),
+    el('button', { type: 'button', class: 'modif', texte: 'Modifier', onclick: function () { identite(false); } })
+  ]));
   if (!liste.length) {
     zone.appendChild(el('div', { class: 'info', texte: 'Aucun planning validé pour le moment.' }));
     return;
@@ -168,12 +177,6 @@ function afficher() {
   zone.appendChild(el('div', { class: 'mois' }, [
     fleche('‹', 'Mois précédent', i - 1), el('b', { texte: nomMois }), fleche('›', 'Mois suivant', i + 1)
   ]));
-
-  zone.appendChild(el('div', { class: 'onglets' }, METIERS.map(function (p) {
-    var l = manques(mois, p);
-    return el('button', { type: 'button', 'aria-pressed': String(p === metier), texte: p + (l ? ' (' + total(l) + ')' : ''),
-      onclick: function () { metier = p; service = ''; afficher(); } });
-  })));
 
   var lignes = manques(mois, metier);
   if (lignes === null) {
@@ -216,10 +219,7 @@ function afficher() {
 }
 function total(l) { return l.reduce(function (n, x) { return n + x.nb; }, 0); }
 
-function postuler(x) {
-  if (memoire.prenom && memoire.nom) confirmer(x);
-  else demanderNom(x);
-}
+function postuler(x) { confirmer(x); }
 
 function ouvrir(contenu) {
   var b = document.getElementById('boite');
@@ -229,25 +229,39 @@ function ouvrir(contenu) {
 }
 function fermer() { document.getElementById('boite').close(); }
 
-function demanderNom(x) {
+function complet() { return !!(memoire.prenom && memoire.nom && memoire.metier); }
+
+// obligatoire = premiere visite : la fenetre ne peut pas etre fermee
+function identite(obligatoire) {
+  var choisi = memoire.metier;
   var prenom = el('input', { id: 'pre', autocomplete: 'given-name', value: memoire.prenom });
   var nom = el('input', { id: 'nom', autocomplete: 'family-name', value: memoire.nom });
   var erreur = el('p', { class: 'erreur' });
+  var boutons = METIERS.map(function (p) {
+    return el('button', { type: 'button', 'aria-pressed': String(p === choisi), texte: NOMS_METIERS[p], onclick: function () {
+      choisi = p;
+      boutons.forEach(function (b) { b.setAttribute('aria-pressed', String(b === this)); }, this);
+    } });
+  });
   ouvrir([
-    el('p', { class: 'service', texte: resume(x) }),
-    el('p', { class: 'detail', texte: 'Ton identité n’est demandée qu’une seule fois sur cet appareil. Aucune donnée n’est enregistrée sur le site.' }),
+    el('p', { class: 'service', texte: 'Qui es-tu ?' }),
+    el('p', { class: 'detail', texte: 'Demandé une seule fois sur cet appareil. Aucune donnée n’est enregistrée sur le site.' }),
     el('label', { for: 'pre', texte: 'Prénom' }), prenom,
     el('label', { for: 'nom', texte: 'Nom' }), nom,
+    el('div', { class: 'onglets' }, boutons),
     erreur,
-    el('button', { type: 'button', class: 'principal', texte: 'Continuer', onclick: function () {
-      if (!prenom.value.trim() || !nom.value.trim()) { erreur.textContent = 'Indique ton prénom et ton nom.'; return; }
+    el('button', { type: 'button', class: 'principal', texte: 'Valider', onclick: function () {
+      if (!prenom.value.trim() || !nom.value.trim() || !choisi) { erreur.textContent = 'Indique ton prénom, ton nom et ta profession.'; return; }
       memoire.prenom = prenom.value.trim();
       memoire.nom = nom.value.trim();
+      memoire.metier = metier = choisi;
+      service = '';
       garder();
-      confirmer(x);
+      fermer();
+      afficher();
     } }),
-    el('button', { type: 'button', class: 'lien', texte: 'Annuler', onclick: fermer })
-  ]);
+    obligatoire ? null : el('button', { type: 'button', class: 'lien', texte: 'Annuler', onclick: fermer })
+  ].filter(Boolean));
 }
 
 function confirmer(x) {
@@ -290,8 +304,7 @@ function confirmer(x) {
     envoyer,
     secours,
     suite,
-    el('button', { type: 'button', class: 'lien', texte: 'Annuler', onclick: fermer }),
-    el('button', { type: 'button', class: 'lien', texte: 'Modifier mon nom', onclick: function () { demanderNom(x); } })
+    el('button', { type: 'button', class: 'lien', texte: 'Annuler', onclick: fermer })
   ]);
 }
 
@@ -320,6 +333,11 @@ function charger() {
 document.addEventListener('visibilitychange', function () {
   if (!document.hidden && Date.now() - dernierChargement > 120000) charger();
 });
+var boite = document.getElementById('boite');
+boite.addEventListener('cancel', function (e) { if (!complet()) e.preventDefault(); });
+boite.addEventListener('close', function () { if (!complet()) identite(true); });
+// Verifie a chaque ouverture que l'identite est bien la
+if (!complet()) { metier = ''; identite(true); }
 charger();
 </script>
 </body>
